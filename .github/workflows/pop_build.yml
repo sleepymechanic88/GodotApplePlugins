@@ -85,6 +85,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Xcode version
         run: xcodebuild -version && swift --version
+      - name: Allow SwiftGodot's macros (a Mac with a person at it would click "Trust" once)
+        run: |
+          defaults write com.apple.dt.Xcode IDESkipMacroFingerprintValidation -bool YES
+          defaults write com.apple.dt.Xcode IDESkipPackagePluginFingerprintValidatation -bool YES
       - name: Build xcframeworks
         env:
           XCODEBUILD_SETTINGS: CODE_SIGNING_ALLOWED=NO OTHER_LDFLAGS="-Xlinker -headerpad_max_install_names"
@@ -92,8 +96,8 @@ jobs:
           XCODEBUILD_LOG_DIR: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          make split-build SPLIT_FRAMEWORK_NAMES="$POP_FRAMEWORKS" DESTINATIONS="generic/platform=iOS generic/platform=iOS\ Simulator platform=macOS,arch=arm64"
-          make split-build SPLIT_FRAMEWORK_NAMES="$POP_FRAMEWORKS" DESTINATIONS="platform=macOS,arch=x86_64"
+          make split-build XCODEBUILD="xcodebuild -skipMacroValidation -skipPackagePluginValidation" SPLIT_FRAMEWORK_NAMES="$POP_FRAMEWORKS" DESTINATIONS="generic/platform=iOS generic/platform=iOS\ Simulator platform=macOS,arch=arm64"
+          make split-build XCODEBUILD="xcodebuild -skipMacroValidation -skipPackagePluginValidation" SPLIT_FRAMEWORK_NAMES="$POP_FRAMEWORKS" DESTINATIONS="platform=macOS,arch=x86_64"
       - name: Package addons
         run: make split-dist SPLIT_FRAMEWORK_NAMES="$POP_FRAMEWORKS"
       - uses: actions/download-artifact@v4
