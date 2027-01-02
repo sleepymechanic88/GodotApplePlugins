@@ -2,6 +2,8 @@
 # build_godot_apple_plugins.yml, which built the Game Center addon; that one stays untouched. In the user's fork this file is
 # .github/workflows/pop_build_rating.yml. When installing: drop the iOS runtime line from the .gdextension (godot-iap already
 # ships it; listing it twice makes Xcode fail) and leave GodotApplePluginsRuntime out.
+# 2027-01-01: Intel Macs, because the Apple-chip ones (macos-26) never came free (6 timeouts). An Intel Mac cannot build the
+# Apple-chip Mac version, so this builds the iPhone/iPad parts only, which is all the game needs.
 
 name: Build rating add-on for pop
 
@@ -16,7 +18,7 @@ env:
 
 jobs:
   stub-sources:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -70,7 +72,7 @@ jobs:
 
   package:
     needs: windows-stubs
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
@@ -87,10 +89,13 @@ jobs:
           XCODEBUILD_LOG_DIR: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          make split-build XCODEBUILD="xcodebuild -skipMacroValidation -skipPackagePluginValidation" SPLIT_FRAMEWORK_NAMES="$POP_FRAMEWORKS" DESTINATIONS="generic/platform=iOS generic/platform=iOS\ Simulator platform=macOS,arch=arm64"
-          make split-build XCODEBUILD="xcodebuild -skipMacroValidation -skipPackagePluginValidation" SPLIT_FRAMEWORK_NAMES="$POP_FRAMEWORKS" DESTINATIONS="platform=macOS,arch=x86_64"
-      - name: Package addons
-        run: make split-dist SPLIT_FRAMEWORK_NAMES="$POP_FRAMEWORKS"
+          make split-build XCODEBUILD="xcodebuild -skipMacroValidation -skipPackagePluginValidation" SPLIT_FRAMEWORK_NAMES="$POP_FRAMEWORKS" DESTINATIONS="generic/platform=iOS generic/platform=iOS\ Simulator"
+      - name: Package addon (iOS only)
+        run: |
+          set -euo pipefail
+          mkdir -p addons/GodotApplePluginsStoreKit/bin
+          make dist FRAMEWORK_NAMES="$POP_FRAMEWORKS"
+          test -d addons/GodotApplePluginsStoreKit/bin/GodotApplePluginsStoreKit.xcframework
       - uses: actions/download-artifact@v4
         with:
           name: windows-stubs
@@ -100,7 +105,7 @@ jobs:
           set -euo pipefail
           cp "$RUNNER_TEMP"/winstubs/*.dll addons/GodotApplePluginsStoreKit/bin/
           mkdir -p out/addons
-          for a in GodotApplePluginsStoreKit GodotApplePluginsRuntime; do
+          for a in GodotApplePluginsStoreKit; do
             test -d "addons/$a"
             ditto "addons/$a" "out/addons/$a"
           done
